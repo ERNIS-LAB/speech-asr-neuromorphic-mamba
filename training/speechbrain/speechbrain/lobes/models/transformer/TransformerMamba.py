@@ -18,7 +18,8 @@ from speechbrain.nnet.activations import FATReLU
 from speechbrain.nnet.attention import RelPosEncXL
 from speechbrain.nnet.CNN import Conv1d
 from mamba_ssm import Mamba
-from .modeling_mamba import MambaBlock, MambaRMSNorm, MambaModel
+from .modeling_mamba import MambaBlock, MambaRMSNorm
+from .modeling_mamba_opt import MambaBlockOpt, MambaRMSNormOpt
 from .configuration_mamba import MambaConfig
 from speechbrain.core import get_sparsity_from_tensor,network_sparsity, SPARSE_DEBUG
 
@@ -535,7 +536,7 @@ class TransformerMambaAttentionMambaEncoder(nn.Module):
                     mamba_d_state=mamba_d_state,
                     mamba_d_conv=mamba_d_conv,
                     mamba_d_expand=mamba_d_expand,
-                    is_optimized=is_optimized,
+                    isOptimized=is_optimized,
                 )
                 for i in range(num_layers)
             ]
@@ -752,15 +753,17 @@ class TransformerMambaAttMambaEncoderLayer(nn.Module):
         self.normalize_before = normalize_before
         configuration = MambaConfig()
         configuration.state_size = mamba_d_state
-        self.mamba_norm = MambaRMSNorm(configuration.hidden_size, eps=configuration.layer_norm_epsilon)
+        
         if isOptimized:
-            self.mamba_layers1 = nn.ModuleList([MambaBlock(config=configuration, layer_idx=idx) for idx in range(mamba_d_conv)])
-            self.mamba_layers2 = nn.ModuleList(
-                [MambaBlock(config=configuration, layer_idx=idx) for idx in range(mamba_d_expand)])
-        else:
+            self.mamba_norm = MambaRMSNormOpt(configuration.hidden_size, eps=configuration.layer_norm_epsilon)
             self.mamba_layers1 = nn.ModuleList([MambaBlockOpt(config=configuration, layer_idx=idx) for idx in range(mamba_d_conv)])
             self.mamba_layers2 = nn.ModuleList(
                 [MambaBlockOpt(config=configuration, layer_idx=idx) for idx in range(mamba_d_expand)])
+        else:
+            self.mamba_norm = MambaRMSNorm(configuration.hidden_size, eps=configuration.layer_norm_epsilon)
+            self.mamba_layers1 = nn.ModuleList([MambaBlock(config=configuration, layer_idx=idx) for idx in range(mamba_d_conv)])
+            self.mamba_layers2 = nn.ModuleList(
+                [MambaBlock(config=configuration, layer_idx=idx) for idx in range(mamba_d_expand)])
         self.mamba_layer1_fatrelu = FATReLU(0.0,configuration.hidden_size)
         self.mamba_layer11_fatrelu = FATReLU(0.0,configuration.hidden_size)
         self.mamba_layer2_fatrelu = FATReLU(0.0,configuration.hidden_size)

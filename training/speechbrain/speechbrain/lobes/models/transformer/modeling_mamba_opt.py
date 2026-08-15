@@ -23,6 +23,7 @@ import torch.utils.checkpoint
 from torch import nn
 import torch.nn.functional as F
 from torch.nn import CrossEntropyLoss
+from speechbrain.nnet.activations import FATReLU
 
 from transformers.activations import ACT2FN
 from transformers.modeling_utils import PreTrainedModel
